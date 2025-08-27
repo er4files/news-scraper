@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detik News Scraper</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h1>Scraper Detik News</h1>
+
+    <!-- Search Bar -->
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Masukkan kata kunci...">
+      <button onclick="searchNews()">Cari</button>
+    </div>
+
+    <!-- Results -->
+    <div id="results"></div>
+
+    <!-- Pagination -->
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    let dataResults = [];
+    const perPage = 5;
+
+    function truncateText(text, maxLength) {
+      if (!text) return "";
+      return text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
+    }
+
+    function renderPage(page) {
+      const start = (page - 1) * perPage;
+      const end = start + perPage;
+      const pageData = dataResults.slice(start, end);
+
+      let html = "";
+      pageData.forEach(item => {
+        html += `
+          <div class="article">
+            <h2><a href="${item.link}" target="_blank">${truncateText(item.title, 100)}</a></h2>
+            <small>${item.time}</small>
+            ${item.image ? `<img src="${item.image}" alt="Thumbnail">` : ""}
+            <p>${truncateText(item.body, 300)}</p>
+          </div>
+        `;
+      });
+      document.getElementById("results").innerHTML = html;
+
+      // Pagination buttons
+      const totalPages = Math.ceil(dataResults.length / perPage);
+      let pagHTML = "";
+      if (page > 1) pagHTML += `<button onclick="goPage(${page-1})">Previous</button>`;
+      if (page < totalPages) pagHTML += `<button onclick="goPage(${page+1})">Next</button>`;
+      document.getElementById("pagination").innerHTML = pagHTML;
+    }
+
+    function goPage(page) {
+      currentPage = page;
+      renderPage(currentPage);
+    }
+
+    async function searchNews() {
+      const query = document.getElementById("searchInput").value.trim();
+      if (!query) {
+        alert("Masukkan kata kunci!");
+        return;
+      }
+
+      const resultsDiv = document.getElementById("results");
+      const paginationDiv = document.getElementById("pagination");
+      resultsDiv.innerHTML = "<p>Loading...</p>";
+      paginationDiv.innerHTML = "";
+
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        if (!res.ok) throw new Error("Failed to fetch data");
+
+        dataResults = await res.json();
+
+        if (dataResults.length === 0) {
+          resultsDiv.innerHTML = "<p>Tidak ada hasil untuk kata kunci tersebut.</p>";
+          return;
+        }
+
+        currentPage = 1;
+        renderPage(currentPage);
+      } catch (err) {
+        resultsDiv.innerHTML = `<p>Error: ${err.message}</p>`;
+      }
+    }
+  </script>
+</body>
+</html>
